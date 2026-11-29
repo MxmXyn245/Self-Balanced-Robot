@@ -1,0 +1,10 @@
+build/
+Debug/
+Release/
+out/
+.cache/
+.vscode/
+*.elf
+*.bin
+*.hex
+*.map
