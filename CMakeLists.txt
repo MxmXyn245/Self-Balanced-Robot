@@ -44,12 +44,21 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user sources here
+    App/BSP/mpu6050.c
+    App/BSP/tmc2209.c
+    App/BSP/stepper_hw.c
+    App/Math_Control/estimator.c
+    App/Math_Control/cascade_pid.c
+    App/BSP/app_main.c
+    # App/Comms/bt_telemetry.c  # Uncomment once implemented
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined include paths
+    App/BSP
+    App/Math_Control
+    App/System
+    App/Comms
 )
 
 # Add project symbols (macros)
@@ -65,4 +74,21 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
 
     # Add user defined libraries
+)
+
+# Enable float formatting/parsing in newlib-nano (printf/snprintf/sscanf)
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
+    -Wl,-u,_printf_float
+    -Wl,-u,_scanf_float
+)
+
+# Generate .hex and .bin artifacts after build
+add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O ihex $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${CMAKE_PROJECT_NAME}.hex
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${CMAKE_PROJECT_NAME}.bin
+    COMMENT "Generating ${CMAKE_PROJECT_NAME}.hex and ${CMAKE_PROJECT_NAME}.bin"
+)
+set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY ADDITIONAL_CLEAN_FILES
+    ${CMAKE_PROJECT_NAME}.hex
+    ${CMAKE_PROJECT_NAME}.bin
 )
