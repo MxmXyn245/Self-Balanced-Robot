@@ -18,13 +18,15 @@ typedef struct {
     float filtered_speed_hz;
     float target_pitch_deg;
 
-    // 2. Внутрішній контур (Кут нахилу -> Прискорення коліс)
+    // 2. Внутрішній контур (Кут нахилу -> Прискорення кроків)
     PID_Controller_t angle_pid;
 
-    // 3. Вихідний інтегратор швидкості крокових моторів
+    // 3. Вихідний інтегратор швидкості крокових моторів та захист
     float current_speed_hz;
-    float max_accel_hz_s;     // Обмеження прискорення, щоб NEMA17 не губили кроки
-    float safety_angle_deg;   // Кут аварійного вимкнення (наприклад, 30 град)
+    float max_speed_hz;       // Стеля частоти кроків (Гц), щоб NEMA17 не втрачали момент
+    float max_accel_hz_s;     // Обмеження прискорення (Гц/с)
+    float brake_decel_hz_s;   // Плавне сповільнення при виході за кут безпеки (Гц/с)
+    float safety_angle_deg;   // Кут аварійного вимкнення (30 град)
     bool  is_fallen;
 } Cascade_Balance_t;
 

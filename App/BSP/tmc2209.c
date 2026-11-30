@@ -95,29 +95,34 @@ bool TMC2209_InitDriver(uint8_t slave_addr)
     }
 
     // 2. GCONF:
+    // Bit 2 (en_SpreadCycle = 0): гібридний режим StealthChop2 + SpreadCycle (перемикання за TPWMTHRS)
     // Bit 6 (pdn_disable = 1): переводимо пін PDN_UART у режим UART
     // Bit 7 (mstep_reg_select = 1): вибір мікрокроку через регістр CHOPCONF (ігноруємо MS1/MS2)
     // Bit 8 (multistep_filt = 1): фільтрація кроків
-    uint32_t gconf = (1UL << 8) | (1UL << 7) | (1UL << 6) | (1UL << 2);
+    uint32_t gconf = (1UL << 8) | (1UL << 7) | (1UL << 6);
     TMC2209_WriteReg(slave_addr, TMC2209_REG_GCONF, gconf);
 
     // 3. IHOLD_IRUN (задаємо струм програмно, крутилка Vref на платі більше не впливає):
-    // IHOLD = 8 (струм утримання ~0.45 А), IRUN = 17 (18/32 шкали, робочий струм ~1.0 А), IHOLDDELAY = 6
-    uint32_t ihold_irun = (6UL << 16) | (17UL << 8) | 8UL;
+    // IHOLD = 8 (струм утримання ~0.45 А), IRUN = 15 (16/32 шкали, робочий струм ~0.9 А RMS), IHOLDDELAY = 6
+    uint32_t ihold_irun = (6UL << 16) | (15UL << 8) | 8UL;
     TMC2209_WriteReg(slave_addr, TMC2209_REG_IHOLD_IRUN, ihold_irun);
 
     // 4. TPOWERDOWN: затримка переходу в режим зниженого струму утримання
     TMC2209_WriteReg(slave_addr, TMC2209_REG_TPOWERDOWN, 20);
 
-    // 5. CHOPCONF:
+    // 5. TPWMTHRS: поріг перемикання StealthChop2 -> SpreadCycle
+    // При f_CLK = 12 МГц та 1/16 мікрокроку (intpol = 1): 12e6 / (16 * 500 Гц) = 1500
+    TMC2209_WriteReg(slave_addr, TMC2209_REG_TPWMTHRS, 1500UL);
+
+    // 6. CHOPCONF:
     // TOFF = 3, HSTRT = 5, TBL = 2, MRES = 4 (1/16 мікрокроку = 3200 кроків/оберт), intpol = 1 (256 інтерполяція)
     uint32_t chopconf = 0x14000053UL;
     TMC2209_WriteReg(slave_addr, TMC2209_REG_CHOPCONF, chopconf);
 
-    // 6. Перевіряємо, чи збільшився лічильник прийнятих датаграм (має зрости на 4)
+    // 7. Перевіряємо, чи збільшився лічильник прийнятих датаграм рівно на 5
     if (!TMC2209_ReadReg(slave_addr, TMC2209_REG_IFCNT, &ifcnt_after)) {
         return false;
     }
 
-    return ((ifcnt_after & 0xFF) != (ifcnt_before & 0xFF));
+    return (((uint8_t)((ifcnt_after - ifcnt_before) & 0xFFU)) == 5U);
 }

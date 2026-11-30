@@ -45,14 +45,14 @@ static void BT_PrintParams(void)
 {
     char tx_buf[BT_TX_BUF_SIZE];
     snprintf(tx_buf, sizeof(tx_buf),
-             "P=%.1f I=%.1f D=%.1f | SP=%.4f SI=%.4f | OFF=%.2f | ACC=%.0f\r\n",
+             "P=%.1f D=%.1f | SP=%.4f SI=%.4f | OFF=%.2f | ACC=%.0f V=%.0f\r\n",
              dbg_ctrl.angle_pid.kp,
-             dbg_ctrl.angle_pid.ki,
              dbg_ctrl.angle_pid.kd,
              dbg_ctrl.speed_pid.kp,
              dbg_ctrl.speed_pid.ki,
              dbg_est.pitch_offset,
-             dbg_ctrl.max_accel_hz_s);
+             dbg_ctrl.max_accel_hz_s,
+             dbg_ctrl.max_speed_hz);
     BT_SendString(tx_buf);
 }
 
@@ -83,7 +83,7 @@ static void BT_ProcessCommand(char *cmd)
     char *eq = strchr(cmd, '=');
     if (eq == NULL)
     {
-        BT_SendString("ERR: use p=, i=, d=, sp=, si=, o=, a=, t=1/0, ?, s\r\n");
+        BT_SendString("ERR: use p=, d=, sp=, si=, o=, a=, v=, t=1/0, ?, s\r\n");
         return;
     }
 
@@ -131,7 +131,13 @@ static void BT_ProcessCommand(char *cmd)
     else if (strcmp(cmd, "a") == 0)
     {
         dbg_ctrl.max_accel_hz_s = val;
+        dbg_ctrl.angle_pid.max_output = val;
         snprintf(ack, sizeof(ack), "OK MaxAccel=%.0f\r\n", dbg_ctrl.max_accel_hz_s);
+    }
+    else if (strcmp(cmd, "v") == 0)
+    {
+        dbg_ctrl.max_speed_hz = val;
+        snprintf(ack, sizeof(ack), "OK MaxSpeed=%.0f\r\n", dbg_ctrl.max_speed_hz);
     }
     else if (strcmp(cmd, "t") == 0)
     {
@@ -163,13 +169,13 @@ static void Task_BT_Telemetry(void *argument)
         // Чекаємо прапорець команди або таймаут 100 мс (10 Гц для телеметрії)
         uint32_t flags = osThreadFlagsWait(BT_FLAG_CMD_READY, osFlagsWaitAny, 100);
 
-        if ((flags & BT_FLAG_CMD_READY) == BT_FLAG_CMD_READY && cmd_pending)
+        if (((flags & 0x80000000U) == 0U) && ((flags & BT_FLAG_CMD_READY) != 0U) && cmd_pending)
         {
-            __disable_irq();
+            HAL_NVIC_DisableIRQ(USART1_IRQn);
             strncpy(local_cmd, cmd_line, BT_RX_BUF_SIZE);
             local_cmd[BT_RX_BUF_SIZE - 1] = '\0';
             cmd_pending = false;
-            __enable_irq();
+            HAL_NVIC_EnableIRQ(USART1_IRQn);
 
             BT_ProcessCommand(local_cmd);
         }
