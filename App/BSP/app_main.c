@@ -10,11 +10,12 @@
 
 #include "estimator.h"
 #include "cascade_pid.h"
+#include "bt_telemetry.h"
 
 // Діагностичні змінні для Live Expressions
 volatile bool dbg_tmc0_ok = false;
 volatile bool dbg_tmc1_ok = false;
-volatile bool dbg_mpu_ok  = false;
+volatile bool dbg_mpu_ok = false;
 volatile uint32_t dbg_irq_count = 0;
 MPU6050_Data_t dbg_imu_data;
 Cascade_Balance_t dbg_ctrl;
@@ -24,13 +25,14 @@ osThreadId_t controlTaskHandle = NULL;
 const osThreadAttr_t controlTask_attributes = {
     .name = "ControlTask",
     .stack_size = 512 * 4,
-    .priority = (osPriority_t) osPriorityRealtime,
+    .priority = (osPriority_t)osPriorityRealtime,
 };
 
 static void Task_HardwareTest(void *argument)
 {
     dbg_mpu_ok = MPU6050_Init();
-    if (dbg_mpu_ok) {
+    if (dbg_mpu_ok)
+    {
         MPU6050_CalibrateGyro(500);
     }
 
@@ -38,9 +40,11 @@ static void Task_HardwareTest(void *argument)
     Estimator_Init(&dbg_est, 0.992f, 0.002f, 0.85f);
     Cascade_Init(&dbg_ctrl);
 
-    for (;;) {
+    for (;;)
+    {
         uint32_t flags = osThreadFlagsWait(0x01U, osFlagsWaitAny, 100U);
-        if (((flags & 0x80000000U) == 0U) && ((flags & 0x01U) != 0U)) {
+        if (((flags & 0x80000000U) == 0U) && ((flags & 0x01U) != 0U))
+        {
             MPU6050_ParseData(&dbg_imu_data);
 
             // 1. Оновлюємо кут нахилу (500 Гц)
@@ -57,10 +61,13 @@ static void Task_HardwareTest(void *argument)
                                                0.002f);
 
             // 3. Керуємо драйверами TMC2209 та частотою ШІМ TIM10/TIM11
-            if ((dbg_ctrl.is_fallen && fabsf(motor_speed) < 50.0f) || !dbg_tmc0_ok || !dbg_tmc1_ok) {
+            if ((dbg_ctrl.is_fallen && fabsf(motor_speed) < 50.0f) || !dbg_tmc0_ok || !dbg_tmc1_ok)
+            {
                 Stepper_HW_SetEnable(false);
                 Stepper_HW_SetSpeed(0.0f, 0.0f);
-            } else {
+            }
+            else
+            {
                 Stepper_HW_SetEnable(true);
                 Stepper_HW_SetSpeed(motor_speed, motor_speed);
             }
@@ -72,7 +79,7 @@ static void Task_HardwareTest(void *argument)
 
 void App_Hardware_Init(void)
 {
-	HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
+    HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
 
     // 1. Гарантуємо, що драйвери вимкнені (EN = HIGH), запускаємо таймери на 0 Гц
     Stepper_HW_Init();
@@ -90,4 +97,5 @@ void App_RTOS_Init(void)
 {
     // Створюємо головний таск (викликається після osKernelInitialize)
     controlTaskHandle = osThreadNew(Task_HardwareTest, NULL, &controlTask_attributes);
+    BT_Telemetry_RTOS_Init();
 }

@@ -50,7 +50,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     App/Math_Control/estimator.c
     App/Math_Control/cascade_pid.c
     App/BSP/app_main.c
-    # App/Comms/bt_telemetry.c  # Uncomment once implemented
+    App/Comms/bt_telemetry.c
 )
 
 # Add include paths
@@ -91,4 +91,11 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
 set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY ADDITIONAL_CLEAN_FILES
     ${CMAKE_PROJECT_NAME}.hex
     ${CMAKE_PROJECT_NAME}.bin
+)
+
+add_custom_target(flash
+    COMMAND "F:/STM32CubeProgramer/bin/STM32_Programmer_CLI.exe"
+            -c port=SWD freq=4000 -w $<TARGET_FILE:${CMAKE_PROJECT_NAME}> -v -rst
+    DEPENDS ${CMAKE_PROJECT_NAME}
+    COMMENT "Flashing ${CMAKE_PROJECT_NAME} via STM32CubeProgrammer..."
 )
