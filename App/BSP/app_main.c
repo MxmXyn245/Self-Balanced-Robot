@@ -37,7 +37,7 @@ static void Task_HardwareTest(void *argument)
     }
 
     // Постав сюди свій точний кут рівноваги замість -8.8f (подивися, що покаже acc_angle_raw, коли тримаєш робота ідеально рівно)
-    Estimator_Init(&dbg_est, 0.992f, 0.002f, 0.85f);
+    Estimator_Init(&dbg_est, 0.992f, 0.002f, 0.00f);
     Cascade_Init(&dbg_ctrl);
 
     for (;;)
