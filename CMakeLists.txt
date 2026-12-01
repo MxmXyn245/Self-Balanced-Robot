@@ -93,9 +93,28 @@ set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY ADDITIONAL_CLEAN_FILES
     ${CMAKE_PROJECT_NAME}.bin
 )
 
-add_custom_target(flash
-    COMMAND "F:/STM32CubeProgramer/bin/STM32_Programmer_CLI.exe"
-            -c port=SWD freq=4000 -w $<TARGET_FILE:${CMAKE_PROJECT_NAME}> -v -rst
-    DEPENDS ${CMAKE_PROJECT_NAME}
-    COMMENT "Flashing ${CMAKE_PROJECT_NAME} via STM32CubeProgrammer..."
+set(STM32_PROGRAMMER_DIR "" CACHE PATH "Optional directory containing STM32_Programmer_CLI")
+
+find_program(STM32_PROGRAMMER_CLI
+    NAMES STM32_Programmer_CLI STM32_Programmer_CLI.exe
+    HINTS
+        "${STM32_PROGRAMMER_DIR}"
+        "$ENV{STM32_PROGRAMMER_DIR}"
+        "C:/Program Files/STMicroelectronics/STM32Cube/STM32CubeProgrammer/bin"
+        "/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/MacOS/bin"
 )
+
+if(STM32_PROGRAMMER_CLI)
+    add_custom_target(flash
+        COMMAND "${STM32_PROGRAMMER_CLI}"
+                -c port=SWD freq=4000 -w $<TARGET_FILE:${CMAKE_PROJECT_NAME}> -v -rst
+        DEPENDS ${CMAKE_PROJECT_NAME}
+        COMMENT "Flashing ${CMAKE_PROJECT_NAME} via STM32CubeProgrammer..."
+    )
+else()
+    add_custom_target(flash
+        COMMAND ${CMAKE_COMMAND} -E echo "STM32_Programmer_CLI not found. Set -DSTM32_PROGRAMMER_DIR=<path/to/bin> or -DSTM32_PROGRAMMER_CLI=<path/to/exe>"
+        COMMAND ${CMAKE_COMMAND} -E false
+        COMMENT "STM32_Programmer_CLI not configured"
+    )
+endif()
